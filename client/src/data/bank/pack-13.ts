@@ -1,6 +1,6 @@
 // Pack 13 of the 2,053 build-out (November 29, 2026). Format expansion
 // wave 2, Agile at scale and hybrid governance emphasis, authored original against
-// blueprints/pack-12-blueprint.json (33 People, 41 Process,
+// blueprints/pack-13-blueprint.json (33 People, 41 Process,
 // 26 Business Environment, difficulty 25 / 50 / 25).
 //
 // STAGED FOR VERSION 2 ONLY. This module is committed on the v2-staging
