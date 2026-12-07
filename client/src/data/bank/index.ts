@@ -53,16 +53,26 @@ export const ALL_SCENARIO_QUESTIONS: BankQuestion[] = [
   ...PACK_TWO_QUESTIONS,
   ...PACK_THREE_QUESTIONS,
   ...PACK_FOUR_QUESTIONS,
+  ...PACK_FIVE_QUESTIONS.filter((q) => q.kind === "scenario"),
   ...PACK_SIX_QUESTIONS,
   ...PACK_SEVEN_QUESTIONS,
   ...PACK_EIGHT_QUESTIONS,
 ];
 
+export const ALL_CHART_QUESTIONS = [
+  ...CHART_QUESTIONS,
+  ...PACK_FIVE_QUESTIONS.filter((q) => q.kind === "chart"),
+];
+
+export const ALL_FORMULA_QUESTIONS = [
+  ...FORMULA_QUESTIONS,
+  ...PACK_FIVE_QUESTIONS.filter((q) => q.kind === "formula"),
+];
+
 export const ALL_QUESTIONS: BankQuestion[] = [
   ...ALL_SCENARIO_QUESTIONS,
-  ...CHART_QUESTIONS,
-  ...FORMULA_QUESTIONS,
-  ...PACK_FIVE_QUESTIONS,
+  ...ALL_CHART_QUESTIONS,
+  ...ALL_FORMULA_QUESTIONS,
 ];
 
 export function findQuestion(id: string): BankQuestion | undefined {

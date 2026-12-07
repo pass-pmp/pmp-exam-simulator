@@ -1,3 +1,7 @@
+import {
+  clearMockProgress, mockDurationSeconds, readMockProgress, remainingMockSeconds,
+  saveMockProgress, type MockAnswers,
+} from "./local/mockTiming";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Hero } from "./components/Hero";
@@ -66,7 +70,7 @@ function formatClock(totalSeconds: number): string {
 }
 
 function mockMinutes(size: number): number {
-  return Math.round((size * 230) / 180);
+  return Math.round(mockDurationSeconds(size) / 60);
 }
 
 const CHART_REFERENCE: { group: string; processes: string[] }[] = [
@@ -460,12 +464,16 @@ function DomainBar({
 }
 
 export function App() {
+  const [restored] = useState(() => {
+    try { return readMockProgress(window.localStorage); }
+    catch { return null; }
+  });
   const queryClient = useQueryClient();
-  const [heroDismissed, setHeroDismissed] = useState(false);
-  const [view, setView] = useState<View>("home");
+  const [heroDismissed, setHeroDismissed] = useState(Boolean(restored));
+  const [view, setView] = useState<View>(restored ? "practice" : "home");
   const [sessionSize, setSessionSize] = useState(10);
-  const [session, setSession] = useState<SessionData | null>(null);
-  const [qIndex, setQIndex] = useState(0);
+  const [session, setSession] = useState<SessionData | null>(restored?.session ?? null);
+  const [qIndex, setQIndex] = useState(restored?.questionIndex ?? 0);
   const [result, setResult] = useState<AnswerResult | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
   const [sessionCorrect, setSessionCorrect] = useState(0);
@@ -475,9 +483,11 @@ export function App() {
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [mockSize, setMockSize] = useState(50);
-  const [mockAnswers, setMockAnswers] = useState<Record<string, { index: number; mode: "tap" | "voice" }>>({});
-  const [mockFlags, setMockFlags] = useState<Set<string>>(new Set());
-  const [timeLeft, setTimeLeft] = useState(0);
+  const [mockAnswers, setMockAnswers] = useState<MockAnswers>(restored?.answers ?? {});
+  const [mockFlags, setMockFlags] = useState<Set<string>>(() => new Set(restored?.flags ?? []));
+  const [deadlineMs, setDeadlineMs] = useState(restored?.deadlineMs ?? 0);
+  const [timeLeft, setTimeLeft] = useState(restored ? remainingMockSeconds(restored.deadlineMs) : 0);
+  const [mockStorageWarning, setMockStorageWarning] = useState(false);
   const [confirmFinishMock, setConfirmFinishMock] = useState(false);
   const [mockSubmitting, setMockSubmitting] = useState(false);
   const [mockSubmitted, setMockSubmitted] = useState(false);
@@ -619,7 +629,9 @@ export function App() {
       setVoiceNote(null);
       setMockAnswers({});
       setMockFlags(new Set());
+      setDeadlineMs(data.kind === "mock" ? Date.now() + data.durationSeconds * 1000 : 0);
       setTimeLeft(data.durationSeconds);
+      setMockStorageWarning(false);
       setConfirmFinishMock(false);
       setMockSubmitting(false);
       setMockSubmitted(false);
@@ -645,6 +657,9 @@ export function App() {
   const finishMutation = useMutation({
     mutationFn: (sessionId: number) => api.finishSession({ sessionId }),
     onSuccess: (data) => {
+      if (data.kind === "mock") {
+        try { clearMockProgress(window.localStorage); } catch { /* No local storage. */ }
+      }
       setSummary(data);
       setView("results");
       void queryClient.invalidateQueries({ queryKey: ["overview"] });
@@ -737,11 +752,29 @@ export function App() {
   };
 
   useEffect(() => {
-    if (view !== "practice" || !session || session.kind !== "mock" || mockSubmitting) return;
-    if (timeLeft <= 0) return;
-    const t = setTimeout(() => setTimeLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [view, session, timeLeft, mockSubmitting]);
+    if (view !== "practice" || !session || session.kind !== "mock" || !deadlineMs || mockSubmitting) return;
+    const tick = () => setTimeLeft(remainingMockSeconds(deadlineMs));
+    tick();
+    const timer = window.setInterval(tick, 250);
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [view, session, deadlineMs, mockSubmitting]);
+
+  useEffect(() => {
+    if (view !== "practice" || session?.kind !== "mock" || !deadlineMs) return;
+    try {
+      saveMockProgress(window.localStorage, {
+        session, deadlineMs, questionIndex: qIndex, answers: mockAnswers, flags: [...mockFlags],
+      });
+    } catch {
+      setMockStorageWarning(true);
+    }
+  }, [view, session, deadlineMs, qIndex, mockAnswers, mockFlags]);
 
   useEffect(() => {
     if (
@@ -827,6 +860,9 @@ export function App() {
   };
 
   const leaveSession = () => {
+    if (session?.kind === "mock") {
+      try { clearMockProgress(window.localStorage); } catch { /* No local storage. */ }
+    }
     stopAudio();
     setSession(null);
     setMockAnswers({});
@@ -1031,8 +1067,8 @@ export function App() {
                 >
                   <h2 className="font-display text-xl font-bold">Timed mock exam</h2>
                   <p className="mt-1 text-sm" style={{ color: "var(--dim)" }}>
-                    Real exam conditions, scaled to the current bank of {ov.mockBankSize}{" "}
-                    questions. The clock runs at real PMP pacing, 230 minutes for 180
+                    Timed practice, scaled to the current bank of {ov.mockBankSize}{" "}
+                    questions. The clock runs at real PMP pacing, 240 minutes for 180
                     questions. You can move between questions, change answers, and flag
                     questions for review, and no answer is scored or explained until you
                     finish. At the end you get a full report: score by domain and by process
@@ -1085,15 +1121,13 @@ export function App() {
                 >
                   <h2 className="font-display text-xl font-bold">Process chart drill</h2>
                   <p className="mt-1 text-sm" style={{ color: "var(--dim)" }}>
-                    Ten spoken prompts that walk the process chart in order: Initiating,
-                    Planning, Executing, Monitoring and Controlling, Closing. Know where each
-                    process lives and half the exam's process questions get easier.
+                    {ov.chartBankSize} chart drills covering process groups and applied project charts.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={startMutation.isPending}
-                      onClick={() => startMutation.mutate({ kind: "chart", size: 10 })}
+                      onClick={() => startMutation.mutate({ kind: "chart", size: ov.chartBankSize })}
                       className="font-display rounded-full px-5 py-2.5 font-semibold"
                       style={{ background: "var(--text)", color: "var(--bg)" }}
                     >
@@ -1116,7 +1150,7 @@ export function App() {
                 >
                   <h2 className="font-display text-xl font-bold">Formula drills</h2>
                   <p className="mt-1 text-sm" style={{ color: "var(--dim)" }}>
-                    {ov.formulaBankSize} spoken calculation drills, new in the week one pack:
+                    {ov.formulaBankSize} calculation drills:
                     earned value (CPI, SPI, EAC, ETC, VAC, TCPI, and percent complete),
                     three point and PERT estimates, total float and free float, and
                     communication channels. Each explanation works the formula step by step,
@@ -1126,7 +1160,7 @@ export function App() {
                     <button
                       type="button"
                       disabled={startMutation.isPending}
-                      onClick={() => startMutation.mutate({ kind: "formula", size: 13 })}
+                      onClick={() => startMutation.mutate({ kind: "formula", size: ov.formulaBankSize })}
                       className="font-display rounded-full px-5 py-2.5 font-semibold"
                       style={{ background: "var(--text)", color: "var(--bg)" }}
                     >
@@ -1269,7 +1303,7 @@ export function App() {
             <button
               type="button"
               disabled={startMutation.isPending}
-              onClick={() => startMutation.mutate({ kind: "chart", size: 10 })}
+              onClick={() => startMutation.mutate({ kind: "chart", size: ov?.chartBankSize ?? 10 })}
               className="font-display mt-5 flex w-full items-center justify-center gap-3 rounded-[var(--radius)] px-6 py-4 text-lg font-bold"
               style={{ background: "var(--accent-strong)", color: "#ffffff" }}
             >
@@ -1904,6 +1938,9 @@ export function App() {
                 </p>
               )}
             </div>
+            {isMock && mockStorageWarning ? (
+              <p role="status" className="mt-2 text-sm">Progress cannot be saved on this device. Keep this session open to finish.</p>
+            ) : null}
             {isMock ? (
               <p className="mt-2 text-sm font-semibold" style={{ color: "var(--dim)" }}>
                 Question {qIndex + 1} of {session.questions.length} ·{" "}

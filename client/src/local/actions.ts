@@ -17,8 +17,8 @@
 import {
   ALL_QUESTIONS,
   ALL_SCENARIO_QUESTIONS,
-  CHART_QUESTIONS,
-  FORMULA_QUESTIONS,
+  ALL_CHART_QUESTIONS,
+  ALL_FORMULA_QUESTIONS,
   WEEK_FOUR_QUESTIONS,
   WEEK_FIVE_QUESTIONS,
   WEEK_SIX_QUESTIONS,
@@ -29,6 +29,7 @@ import {
   type BankQuestion,
   type DomainKey,
 } from "../data/bank";
+import { mockDurationSeconds } from "./mockTiming";
 import { GLOSSARY_TERMS, glossaryTermsInText } from "../data/glossary";
 import { queryClient } from "../queryClient";
 import { loadStore, saveStore, type AttemptRow, type SessionRow } from "./store";
@@ -192,8 +193,8 @@ function buildOverview(): OverviewResponse {
       createdAt: s.createdAt,
     })),
     scenarioBankSize: ALL_SCENARIO_QUESTIONS.length,
-    chartBankSize: CHART_QUESTIONS.length,
-    formulaBankSize: FORMULA_QUESTIONS.length,
+    chartBankSize: ALL_CHART_QUESTIONS.length,
+    formulaBankSize: ALL_FORMULA_QUESTIONS.length,
     mockBankSize: ALL_QUESTIONS.length,
   };
 }
@@ -305,49 +306,46 @@ async function startSession(
   let picked: BankQuestion[] = [];
   let mix: { key: DomainKey; name: string; weight: number; count: number }[] = [];
   if (args.kind === "chart") {
-    picked = [...CHART_QUESTIONS];
-    mix = [{ key: "process", name: "Process", weight: 41, count: picked.length }];
+    picked = [...ALL_CHART_QUESTIONS];
+    mix = DOMAINS.map(({ key, name, weight }) => ({
+      key, name, weight, count: picked.filter((q) => q.domain === key).length,
+    }));
   } else if (args.kind === "formula") {
-    picked = [...FORMULA_QUESTIONS];
-    mix = [{ key: "process", name: "Process", weight: 41, count: picked.length }];
+    picked = [...ALL_FORMULA_QUESTIONS];
+    mix = DOMAINS.map(({ key, name, weight }) => ({
+      key, name, weight, count: picked.filter((q) => q.domain === key).length,
+    }));
   } else if (args.kind === "mock") {
-    // Mock exam: draw from the whole bank in bank proportions, with the
-    // scenario share stratified at the July 2026 domain weights. The
-    // clock uses real PMP pacing: 230 minutes for 180 questions.
-    const total = ALL_QUESTIONS.length;
-    const cappedSize = Math.min(size, total);
-    const scenarioTarget = Math.round(
-      (cappedSize * ALL_SCENARIO_QUESTIONS.length) / total,
+    // Draw unique bank items. Use proportional type targets first, then
+    // fill shortages from the remaining eligible bank.
+    const eligible = [...new Map(ALL_QUESTIONS.map((q) => [q.id, q])).values()];
+    const cappedSize = Math.min(Number.isFinite(size) ? Math.max(0, Math.floor(size)) : 0, eligible.length);
+    const formulaTarget = Math.round((cappedSize * ALL_FORMULA_QUESTIONS.length) / eligible.length);
+    const chartTarget = Math.min(
+      cappedSize - formulaTarget,
+      Math.round((cappedSize * ALL_CHART_QUESTIONS.length) / eligible.length),
     );
-    const formulaTarget = Math.round((cappedSize * FORMULA_QUESTIONS.length) / total);
-    const chartTarget = Math.max(0, cappedSize - scenarioTarget - formulaTarget);
-    const alloc = allocationForSize(scenarioTarget);
-    const byDomain = new Map<DomainKey, BankQuestion[]>();
-    for (const q of ALL_SCENARIO_QUESTIONS) {
-      const list = byDomain.get(q.domain) ?? [];
-      list.push(q);
-      byDomain.set(q.domain, list);
+    const alloc = allocationForSize(cappedSize - formulaTarget - chartTarget);
+    const ids = new Set<string>();
+    const draw = (pool: BankQuestion[], count: number) => {
+      let remaining = count;
+      for (const item of shuffle(pool)) {
+        if (remaining <= 0) break;
+        if (ids.has(item.id)) continue;
+        ids.add(item.id);
+        picked.push(item);
+        remaining--;
+      }
+    };
+    for (const { key } of DOMAINS) {
+      draw(ALL_SCENARIO_QUESTIONS.filter((q) => q.domain === key), alloc[key]);
     }
-    const domainCounts = new Map<DomainKey, number>();
-    for (const d of DOMAINS) {
-      const pool = shuffle(byDomain.get(d.key) ?? []);
-      const take = Math.min(alloc[d.key], pool.length);
-      picked.push(...pool.slice(0, take));
-      domainCounts.set(d.key, take);
-    }
-    const formulaPicked = shuffle(FORMULA_QUESTIONS).slice(0, formulaTarget);
-    const chartPicked = shuffle(CHART_QUESTIONS).slice(0, chartTarget);
-    picked.push(...formulaPicked, ...chartPicked);
-    domainCounts.set(
-      "process",
-      (domainCounts.get("process") ?? 0) + formulaPicked.length + chartPicked.length,
-    );
+    draw(ALL_FORMULA_QUESTIONS, formulaTarget);
+    draw(ALL_CHART_QUESTIONS, chartTarget);
+    draw(eligible, cappedSize - picked.length);
     picked = shuffle(picked);
-    mix = DOMAINS.map((d) => ({
-      key: d.key,
-      name: d.name,
-      weight: d.weight,
-      count: domainCounts.get(d.key) ?? 0,
+    mix = DOMAINS.map(({ key, name, weight }) => ({
+      key, name, weight, count: picked.filter((q) => q.domain === key).length,
     }));
   } else {
     const alloc = allocationForSize(size);
@@ -383,7 +381,7 @@ async function startSession(
     sessionId: row.id,
     kind: args.kind,
     durationSeconds:
-      args.kind === "mock" ? Math.round((picked.length * 230 * 60) / 180) : 0,
+      args.kind === "mock" ? mockDurationSeconds(picked.length) : 0,
     mix,
     questions: picked.map(toPublic),
   };
@@ -401,6 +399,11 @@ async function submitAnswer(
   // correct answer, or explanation is revealed until the exam is
   // finished. finishSession returns the full review at the end.
   const deferred = preSess?.kind === "mock" && preSess.completedAt === null;
+  // A reload during submission may replay already stored mock answers.
+  if (deferred && store.attempts.some((row) => row.sessionId === args.sessionId && row.questionId === q.id)) {
+    return { correct: false, correctIndex: -1, explanation: "", trap: "",
+      topic: q.topic, glossaryTermIds: [], deferred: true };
+  }
   const attempt: AttemptRow = {
     id: store.nextAttemptId,
     sessionId: args.sessionId,
