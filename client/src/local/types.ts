@@ -25,6 +25,10 @@ export interface PublicQuestion {
   scenario: string;
   stem: string;
   options: string[];
+  interaction?:
+    | { kind: "multiple"; count: number; optionIds: string[] }
+    | { kind: "matching"; prompts: string[]; optionIds: string[] };
+  chartData?: Record<string, unknown>;
   glossaryTermIds: string[];
 }
 
@@ -146,12 +150,15 @@ export interface SubmitAnswerRequest {
   sessionId: number;
   questionId: string;
   chosenIndex: number;
+  answerIds?: string[];
   answerMode: AnswerMode;
 }
 
 export interface SubmitAnswerResponse {
   correct: boolean;
   correctIndex: number;
+  expectedAnswer?: string;
+  submittedAnswer?: string;
   explanation: string;
   trap: string;
   topic: string;
@@ -174,6 +181,8 @@ export interface ReviewEntry {
   options: string[];
   chosenIndex: number;
   correctIndex: number;
+  expectedAnswer?: string;
+  submittedAnswer?: string;
   correct: boolean;
   explanation: string;
   trap: string;

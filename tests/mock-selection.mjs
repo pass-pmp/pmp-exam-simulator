@@ -60,3 +60,58 @@ assert.equal((await localActions.finishSession({ sessionId: mock.sessionId })).a
 timing.clearMockProgress(storage);
 assert.equal(timing.readMockProgress(storage), null);
 console.log("Mock progress roundtrip, elapsed clock and submission retry passed.");
+
+const { V2_FORMAT_QUESTIONS, scoreQuestion } = await import("../client/src/data/bank/v2Formats.ts");
+const { GLOSSARY_TERMS } = await import("../client/src/data/glossary.ts");
+assert.equal(eligible.size, 2053);
+assert.equal(new Set(GLOSSARY_TERMS.map((term) => term.id)).size, 301);
+assert.deepEqual(
+  ["multiple", "matching", "chart"].map((kind) => V2_FORMAT_QUESTIONS.filter(
+    (q) => kind === "chart" ? q.chartData : q.interaction?.kind === kind).length),
+  [150, 70, 80],
+);
+for (const item of V2_FORMAT_QUESTIONS) {
+  if (!item.interaction) {
+    assert.ok(item.correct >= 0 && item.correct < item.options.length);
+    assert.ok(scoreQuestion(item, item.correct));
+    continue;
+  }
+  const ids = item.interaction.correctIds;
+  assert.ok(scoreQuestion(item, -1, ids));
+  assert.equal(scoreQuestion(item, -1, ids.slice(1)), false);
+  assert.equal(scoreQuestion(item, -1, ids.map(() => ids[0])), false);
+  assert.equal(scoreQuestion(item, -1, [...ids].reverse()), item.interaction.kind === "multiple");
+}
+const all = await localActions.startSession({ kind: "mock", size: 2053 });
+for (const q of all.questions) {
+  if (!q.interaction) continue;
+  assert.ok(!("correctIds" in q.interaction));
+  assert.equal(new Set(q.interaction.optionIds).size, q.options.length);
+}
+const interactions = [
+  V2_FORMAT_QUESTIONS.find((q) => q.interaction?.kind === "multiple"),
+  V2_FORMAT_QUESTIONS.find((q) => q.interaction?.kind === "matching"),
+  V2_FORMAT_QUESTIONS.find((q) => q.chartData),
+];
+for (const q of interactions) {
+  const result = await localActions.submitAnswer({ sessionId: all.sessionId,
+    questionId: q.id, chosenIndex: q.correct, answerIds: q.interaction?.correctIds, answerMode: "tap" });
+  assert.equal(result.deferred, true);
+  assert.equal(result.expectedAnswer, undefined);
+}
+const review = await localActions.finishSession({ sessionId: all.sessionId });
+assert.equal(review.correct, 3);
+assert.equal(review.answered, 3);
+assert.ok(review.review[0].expectedAnswer);
+assert.equal(review.review[0].expectedAnswer, review.review[0].submittedAnswer);
+console.log("Full 2,053-item/301-term runtime, new-format scoring and answer secrecy passed.");
+const { questionAudio, explanationAudio } = await import("../client/src/audioMap.ts");
+const { glossaryAudio } = await import("../client/src/glossaryAudio.ts");
+assert.equal(Object.keys(questionAudio).length, 2053);
+assert.equal(Object.keys(explanationAudio).length, 2053);
+assert.equal(Object.keys(glossaryAudio).length, 301);
+for (const id of eligible) {
+  assert.ok(questionAudio[id]?.endsWith(`/${id}-q.mp3`), id);
+  assert.ok(explanationAudio[id]?.endsWith(`/${id}-e.mp3`), id);
+}
+console.log("Question, explanation, and glossary audio URL maps cover all runtime IDs.");

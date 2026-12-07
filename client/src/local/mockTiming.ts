@@ -7,7 +7,7 @@ export function mockDurationSeconds(questionCount: number): number {
   return Math.round((questionCount * FULL_MOCK_SECONDS) / FULL_MOCK_QUESTIONS);
 }
 
-export type MockAnswers = Record<string, { index: number; mode: "tap" | "voice" }>;
+export type MockAnswers = Record<string, { index: number; answerIds?: string[]; mode: "tap" | "voice" }>;
 
 export interface MockProgress {
   session: StartSessionResponse;

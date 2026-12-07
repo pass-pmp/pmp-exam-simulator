@@ -1,3 +1,4 @@
+import { optionId, scoreQuestion, describeAnswer } from "../data/bank/v2Formats";
 // Ported action logic for the standalone build.
 //
 // Every handler below is the original server action, moved into the
@@ -58,6 +59,11 @@ function toPublic(q: BankQuestion): PublicQuestion {
     scenario: q.scenario,
     stem: q.stem,
     options: q.options,
+    ...(q.chartData ? { chartData: q.chartData } : {}),
+    ...(q.interaction ? { interaction: q.interaction.kind === "multiple"
+      ? { kind: "multiple" as const, count: q.interaction.count, optionIds: q.options.map((_, i) => optionId(q.id, i)) }
+      : { kind: "matching" as const, prompts: q.interaction.prompts, optionIds: q.options.map((_, i) => optionId(q.id, i)) },
+    } : {}),
     glossaryTermIds: glossaryTermsInText(
       [q.scenario, q.stem, ...q.options].join(" "),
     ),
@@ -393,7 +399,7 @@ async function submitAnswer(
   const q = findQuestion(args.questionId);
   if (!q) throw new Error("Unknown question");
   const store = loadStore();
-  const isCorrect = args.chosenIndex === q.correct;
+  const isCorrect = scoreQuestion(q, args.chosenIndex, args.answerIds);
   const preSess = store.sessions.find((s) => s.id === args.sessionId);
   // Mock exam conditions: answers are recorded, but no correctness,
   // correct answer, or explanation is revealed until the exam is
@@ -413,6 +419,7 @@ async function submitAnswer(
     topic: q.topic,
     processGroup: q.processGroup,
     chosenIndex: args.chosenIndex,
+    answerIds: args.answerIds,
     isCorrect: isCorrect ? 1 : 0,
     answerMode: args.answerMode,
     createdAt: new Date().toISOString(),
@@ -440,6 +447,8 @@ async function submitAnswer(
   return {
     correct: isCorrect,
     correctIndex: q.correct,
+    expectedAnswer: q.interaction ? describeAnswer(q, q.interaction.correctIds) : undefined,
+    submittedAnswer: q.interaction ? describeAnswer(q, args.answerIds) : undefined,
     explanation: q.explanation,
     trap: q.trap,
     topic: q.topic,
@@ -507,6 +516,8 @@ async function finishSession(
               options: q.options,
               chosenIndex: r.chosenIndex,
               correctIndex: q.correct,
+              expectedAnswer: q.interaction ? describeAnswer(q, q.interaction.correctIds) : undefined,
+              submittedAnswer: q.interaction ? describeAnswer(q, r.answerIds) : undefined,
               correct: r.isCorrect === 1,
               explanation: q.explanation,
               trap: q.trap,

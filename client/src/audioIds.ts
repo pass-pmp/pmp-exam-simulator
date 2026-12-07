@@ -1,3 +1,25 @@
+import { PACK_NINE_QUESTIONS } from "./data/bank/pack-09";
+import { PACK_NINE_GLOSSARY } from "./data/bank/pack-09-glossary";
+import { PACK_TEN_QUESTIONS } from "./data/bank/pack-10";
+import { PACK_TEN_GLOSSARY } from "./data/bank/pack-10-glossary";
+import { PACK_ELEVEN_QUESTIONS } from "./data/bank/pack-11";
+import { PACK_ELEVEN_GLOSSARY } from "./data/bank/pack-11-glossary";
+import { PACK_TWELVE_QUESTIONS } from "./data/bank/pack-12";
+import { PACK_TWELVE_GLOSSARY } from "./data/bank/pack-12-glossary";
+import { PACK_THIRTEEN_QUESTIONS } from "./data/bank/pack-13";
+import { PACK_THIRTEEN_GLOSSARY } from "./data/bank/pack-13-glossary";
+import { PACK_FOURTEEN_QUESTIONS } from "./data/bank/pack-14";
+import { PACK_FOURTEEN_GLOSSARY } from "./data/bank/pack-14-glossary";
+import { PACK_FIFTEEN_QUESTIONS } from "./data/bank/pack-15";
+import { PACK_FIFTEEN_GLOSSARY } from "./data/bank/pack-15-glossary";
+import { PACK_SIXTEEN_QUESTIONS } from "./data/bank/pack-16";
+import { PACK_SIXTEEN_GLOSSARY } from "./data/bank/pack-16-glossary";
+import { PACK_SEVENTEEN_QUESTIONS } from "./data/bank/pack-17";
+import { PACK_SEVENTEEN_GLOSSARY } from "./data/bank/pack-17-glossary";
+import { PACK_EIGHTEEN_QUESTIONS } from "./data/bank/pack-18";
+import { PACK_EIGHTEEN_GLOSSARY } from "./data/bank/pack-18-glossary";
+import { V2_FORMAT_QUESTIONS } from "./data/bank/v2Formats";
+
 // Generated ID lists for the R2 audio maps. Regenerate when a pack adds questions or glossary terms.
 export const QUESTION_AUDIO_IDS: string[] = [
   "c01",
@@ -1053,6 +1075,17 @@ export const QUESTION_AUDIO_IDS: string[] = [
   "s988",
   "s989",
   "s990",
+  ...PACK_NINE_QUESTIONS.map((q) => q.id),
+  ...PACK_TEN_QUESTIONS.map((q) => q.id),
+  ...PACK_ELEVEN_QUESTIONS.map((q) => q.id),
+  ...PACK_TWELVE_QUESTIONS.map((q) => q.id),
+  ...PACK_THIRTEEN_QUESTIONS.map((q) => q.id),
+  ...PACK_FOURTEEN_QUESTIONS.map((q) => q.id),
+  ...PACK_FIFTEEN_QUESTIONS.map((q) => q.id),
+  ...PACK_SIXTEEN_QUESTIONS.map((q) => q.id),
+  ...PACK_SEVENTEEN_QUESTIONS.map((q) => q.id),
+  ...PACK_EIGHTEEN_QUESTIONS.map((q) => q.id),
+  ...V2_FORMAT_QUESTIONS.map((q) => q.id),
 ];
 
 export const GLOSSARY_AUDIO_IDS: string[] = [
@@ -1257,4 +1290,14 @@ export const GLOSSARY_AUDIO_IDS: string[] = [
   "integrated-master-schedule",
   "rebaselining",
   "configuration-status-accounting",
+  ...PACK_NINE_GLOSSARY.map((term) => term.id),
+  ...PACK_TEN_GLOSSARY.map((term) => term.id),
+  ...PACK_ELEVEN_GLOSSARY.map((term) => term.id),
+  ...PACK_TWELVE_GLOSSARY.map((term) => term.id),
+  ...PACK_THIRTEEN_GLOSSARY.map((term) => term.id),
+  ...PACK_FOURTEEN_GLOSSARY.map((term) => term.id),
+  ...PACK_FIFTEEN_GLOSSARY.map((term) => term.id),
+  ...PACK_SIXTEEN_GLOSSARY.map((term) => term.id),
+  ...PACK_SEVENTEEN_GLOSSARY.map((term) => term.id),
+  ...PACK_EIGHTEEN_GLOSSARY.map((term) => term.id),
 ];

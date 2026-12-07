@@ -1,3 +1,4 @@
+import { StructuredQuestion, ChartReferenceData } from "./components/StructuredQuestion";
 import {
   clearMockProgress, mockDurationSeconds, readMockProgress, remainingMockSeconds,
   saveMockProgress, type MockAnswers,
@@ -646,6 +647,7 @@ export function App() {
       sessionId: number;
       questionId: string;
       chosenIndex: number;
+      answerIds?: string[];
       answerMode: "tap" | "voice";
     }) => api.submitAnswer(args),
     onSuccess: (data) => {
@@ -723,6 +725,16 @@ export function App() {
     });
   };
 
+  const submitStructured = (answerIds: string[]) => {
+    if (!session || !current || !current.interaction || result || submitMutation.isPending || mockSubmitting) return;
+    if (isMock) {
+      setMockAnswers((prev) => ({ ...prev, [current.id]: { index: -1, answerIds, mode: "tap" } }));
+    } else {
+      stopAudio();
+      submitMutation.mutate({ sessionId: session.sessionId, questionId: current.id, chosenIndex: -1, answerIds, answerMode: "tap" });
+    }
+  };
+
   const finishMock = async () => {
     if (!session || session.kind !== "mock" || mockSubmitting) return;
     stopAudio();
@@ -737,6 +749,7 @@ export function App() {
               sessionId: session.sessionId,
               questionId: q.id,
               chosenIndex: a.index,
+              answerIds: a.answerIds,
               answerMode: a.mode,
             });
             mockSubmittedIds.current.add(q.id);
@@ -2099,6 +2112,7 @@ export function App() {
               </div>
 
               <p className="mt-4 text-base leading-relaxed">{current.scenario}</p>
+              {current.chartData ? <ChartReferenceData data={current.chartData} /> : null}
               <p className="mt-3 font-display text-lg font-bold leading-snug">{current.stem}</p>
               <TermLookup
                 label="Terms in this question: tap to look one up"
@@ -2113,6 +2127,11 @@ export function App() {
 
             {!result && (
               <>
+                {current.interaction ? (
+                  <StructuredQuestion key={`${session.sessionId}:${current.id}`} question={current}
+                    saved={mockAnswers[current.id]?.answerIds} onSubmit={submitStructured}
+                    disabled={submitMutation.isPending || mockSubmitting} />
+                ) : (<>
                 <div className="mt-4 grid gap-3">
                   {current.options.map((opt, i) => (
                     <button
@@ -2202,6 +2221,7 @@ export function App() {
                     {listening ? "Listening... say your answer" : "Answer by voice"}
                   </button>
                 )}
+                </>)}
                 {voiceNote ? (
                   <p className="mt-3 text-sm" style={{ color: "var(--dim)" }} role="status">
                     {voiceNote}
@@ -2316,7 +2336,7 @@ export function App() {
                 <p className="mt-1 text-base">
                   The best answer is{" "}
                   <strong>
-                    {LETTERS[result.correctIndex]}: {current.options[result.correctIndex]}
+                    {result.expectedAnswer ?? `${LETTERS[result.correctIndex]}: ${current.options[result.correctIndex]}`}
                   </strong>
                   {chosen !== null && !result.correct
                     ? `. You chose ${LETTERS[chosen]}.`
@@ -2515,14 +2535,14 @@ export function App() {
                   <p className="mt-1 text-base">
                     Your answer:{" "}
                     <strong>
-                      {LETTERS[r.chosenIndex]}: {r.options[r.chosenIndex]}
+                      {r.submittedAnswer ?? `${LETTERS[r.chosenIndex]}: ${r.options[r.chosenIndex]}`}
                     </strong>
                   </p>
                   {!r.correct ? (
                     <p className="mt-1 text-base">
                       Best answer:{" "}
                       <strong>
-                        {LETTERS[r.correctIndex]}: {r.options[r.correctIndex]}
+                        {r.expectedAnswer ?? `${LETTERS[r.correctIndex]}: ${r.options[r.correctIndex]}`}
                       </strong>
                     </p>
                   ) : null}

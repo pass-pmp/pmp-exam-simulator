@@ -1,3 +1,4 @@
+import { V2_FORMAT_QUESTIONS } from "./v2Formats";
 import { PACK_NINE_QUESTIONS } from "./pack-09";
 import { PACK_TEN_QUESTIONS } from "./pack-10";
 import { PACK_ELEVEN_QUESTIONS } from "./pack-11";
@@ -77,11 +78,13 @@ export const ALL_SCENARIO_QUESTIONS: BankQuestion[] = [
   ...PACK_SIXTEEN_QUESTIONS,
   ...PACK_SEVENTEEN_QUESTIONS,
   ...PACK_EIGHTEEN_QUESTIONS,
+  ...V2_FORMAT_QUESTIONS.filter((q) => q.kind === "scenario"),
 ];
 
 export const ALL_CHART_QUESTIONS = [
   ...CHART_QUESTIONS,
   ...PACK_FIVE_QUESTIONS.filter((q) => q.kind === "chart"),
+  ...V2_FORMAT_QUESTIONS.filter((q) => q.kind === "chart"),
 ];
 
 export const ALL_FORMULA_QUESTIONS = [

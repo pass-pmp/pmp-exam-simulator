@@ -31,6 +31,7 @@ export interface AttemptRow {
   topic: string;
   processGroup: string | null;
   chosenIndex: number;
+  answerIds?: string[];
   isCorrect: 0 | 1;
   answerMode: AnswerMode;
   createdAt: string;

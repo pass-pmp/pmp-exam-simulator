@@ -37,6 +37,10 @@ export interface BankQuestion {
   stem: string;
   options: string[];
   correct: number;
+  interaction?:
+    | { kind: "multiple"; count: number; correctIds: string[] }
+    | { kind: "matching"; prompts: string[]; correctIds: string[] };
+  chartData?: Record<string, unknown>;
   explanation: string;
   trap: string;
 }
