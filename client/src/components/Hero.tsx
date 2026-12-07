@@ -1,4 +1,5 @@
 import { SafeAreaTopScrim } from "./SafeAreaTopScrim";
+import wordmarkUrl from "../assets/passpmp-wordmark.png";
 
 // Front door for the app: a full-screen welcome shown once on fresh load.
 // Dismissing it is held in App component state only, so it never touches
@@ -14,35 +15,11 @@ export function Hero({ onBegin }: { onBegin: () => void }) {
       style={{ background: "var(--bg)", color: "var(--text)" }}
     >
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      <svg
-        className="h-28 w-28"
-        viewBox="0 0 72 72"
-        role="img"
-        aria-label="PMP Prep Exam Simulator logo"
-      >
-        <defs>
-          <linearGradient
-            id="pmpHeroGradient"
-            x1="0"
-            y1="0"
-            x2="72"
-            y2="72"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0%" stopColor="#4F17A8" />
-            <stop offset="100%" stopColor="#200F3B" />
-          </linearGradient>
-        </defs>
-        <rect width="72" height="72" rx="18" fill="url(#pmpHeroGradient)" />
-        <polyline
-          points="16,46 29,25 37,36 56,17"
-          fill="none"
-          stroke="#FFFFFF"
-          strokeWidth="5.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <img
+        src={wordmarkUrl}
+        alt="PassPMP"
+        className="w-80 max-w-full rounded-3xl"
+      />
       <h1 className="font-display mt-8 max-w-xl text-4xl font-bold leading-tight sm:text-5xl">
         PMP Prep Exam Simulator
       </h1>
