@@ -28,6 +28,7 @@ export interface PublicQuestion {
   interaction?:
     | { kind: "multiple"; count: number; optionIds: string[] }
     | { kind: "matching"; prompts: string[]; optionIds: string[] };
+  caseStudy?: { id: string; title: string; item: number; total: number };
   chartData?: Record<string, unknown>;
   glossaryTermIds: string[];
 }

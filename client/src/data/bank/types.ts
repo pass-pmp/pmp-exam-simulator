@@ -40,6 +40,7 @@ export interface BankQuestion {
   interaction?:
     | { kind: "multiple"; count: number; correctIds: string[] }
     | { kind: "matching"; prompts: string[]; correctIds: string[] };
+  caseStudy?: { id: string; title: string; item: number; total: number };
   chartData?: Record<string, unknown>;
   explanation: string;
   trap: string;

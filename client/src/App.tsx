@@ -2127,7 +2127,7 @@ export function App() {
                 </span>
               </div>
 
-              <div className="mt-4 flex items-center gap-4">
+              {questionAudio[current.id] ? <div className="mt-4 flex items-center gap-4">
                 <PlayButton
                   playing={playingKey === `q-${current.id}`}
                   onToggle={() => playAudio(questionAudio[current.id], `q-${current.id}`)}
@@ -2160,9 +2160,15 @@ export function App() {
                     {playingKey === `q-${current.id}` ? "Pause" : "Replay question"}
                   </button>
                 </div>
-              </div>
+              </div> : null}
 
-              <p className="mt-4 text-base leading-relaxed">{current.scenario}</p>
+              {current.caseStudy ? (
+                <section aria-labelledby="case-study-heading" className="mt-4 rounded-lg border p-3">
+                  <h2 id="case-study-heading" className="font-display text-lg font-bold">{current.caseStudy.title}</h2>
+                  <p className="text-sm font-semibold">Case study · Item {current.caseStudy.item} of {current.caseStudy.total}</p>
+                  <p className="mt-2 whitespace-pre-line text-base leading-relaxed">{current.scenario}</p>
+                </section>
+              ) : <p className="mt-4 text-base leading-relaxed">{current.scenario}</p>}
               {current.chartData ? <ChartReferenceData data={current.chartData} /> : null}
               <p className="mt-3 font-display text-lg font-bold leading-snug">{current.stem}</p>
               <TermLookup
@@ -2609,7 +2615,7 @@ export function App() {
                       </strong>
                     </p>
                   ) : null}
-                  <div className="mt-3 flex items-center gap-3">
+                  {explanationAudio[r.questionId] ? <div className="mt-3 flex items-center gap-3">
                     <PlayButton
                       size={44}
                       playing={playingKey === `e-${r.questionId}`}
@@ -2627,7 +2633,7 @@ export function App() {
                         ? "Playing the explanation..."
                         : "Hear the explanation"}
                     </p>
-                  </div>
+                  </div> : null}
                   <p className="mt-3 text-base leading-relaxed">{r.explanation}</p>
                   <div
                     className="mt-3 rounded-[var(--radius)] p-3"

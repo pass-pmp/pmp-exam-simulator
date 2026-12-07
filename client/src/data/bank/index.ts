@@ -1,4 +1,5 @@
 import { V2_FORMAT_QUESTIONS } from "./v2Formats";
+import { LIBRARY_CASE_QUESTIONS } from "./libraryCase";
 import { PACK_NINE_QUESTIONS } from "./pack-09";
 import { PACK_TEN_QUESTIONS } from "./pack-10";
 import { PACK_ELEVEN_QUESTIONS } from "./pack-11";
@@ -99,7 +100,7 @@ export const ALL_QUESTIONS: BankQuestion[] = [
 ];
 
 export function findQuestion(id: string): BankQuestion | undefined {
-  return ALL_QUESTIONS.find((q) => q.id === id);
+  return ALL_QUESTIONS.find((q) => q.id === id) ?? LIBRARY_CASE_QUESTIONS.find((q) => q.id === id);
 }
 
 export function spokenQuestionText(q: BankQuestion): string {

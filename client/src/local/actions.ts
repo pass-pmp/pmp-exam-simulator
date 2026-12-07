@@ -31,6 +31,8 @@ import {
   type DomainKey,
 } from "../data/bank";
 import { mockDurationSeconds } from "./mockTiming";
+import { fullMockSectionEnds } from "./examSections";
+import { LIBRARY_CASE_QUESTIONS } from "../data/bank/libraryCase";
 import { GLOSSARY_TERMS, glossaryTermsInText } from "../data/glossary";
 import { queryClient } from "../queryClient";
 import { loadStore, saveStore, type AttemptRow, type SessionRow } from "./store";
@@ -59,6 +61,7 @@ function toPublic(q: BankQuestion): PublicQuestion {
     scenario: q.scenario,
     stem: q.stem,
     options: q.options,
+    ...(q.caseStudy ? { caseStudy: q.caseStudy } : {}),
     ...(q.chartData ? { chartData: q.chartData } : {}),
     ...(q.interaction ? { interaction: q.interaction.kind === "multiple"
       ? { kind: "multiple" as const, count: q.interaction.count, optionIds: q.options.map((_, i) => optionId(q.id, i)) }
@@ -310,6 +313,7 @@ async function startSession(
 ): Promise<StartSessionResponse> {
   const size = args.size ?? 10;
   let picked: BankQuestion[] = [];
+  let sectionEnds: number[] | undefined;
   let mix: { key: DomainKey; name: string; weight: number; count: number }[] = [];
   if (args.kind === "chart") {
     picked = [...ALL_CHART_QUESTIONS];
@@ -325,7 +329,13 @@ async function startSession(
     // Draw unique bank items. Use proportional type targets first, then
     // fill shortages from the remaining eligible bank.
     const eligible = [...new Map(ALL_QUESTIONS.map((q) => [q.id, q])).values()];
-    const cappedSize = Math.min(Number.isFinite(size) ? Math.max(0, Math.floor(size)) : 0, eligible.length);
+    // This original case is deliberately excluded from the standalone drill and independent pools.
+    // Reserve it as one whole group only in the 180-question full mock.
+    const caseGroup = size === 180 ? LIBRARY_CASE_QUESTIONS : [];
+    const cappedSize = Math.min(
+      Number.isFinite(size) ? Math.max(0, Math.floor(size) - caseGroup.length) : 0,
+      eligible.length,
+    );
     const formulaTarget = Math.round((cappedSize * ALL_FORMULA_QUESTIONS.length) / eligible.length);
     const chartTarget = Math.min(
       cappedSize - formulaTarget,
@@ -349,7 +359,8 @@ async function startSession(
     draw(ALL_FORMULA_QUESTIONS, formulaTarget);
     draw(ALL_CHART_QUESTIONS, chartTarget);
     draw(eligible, cappedSize - picked.length);
-    picked = shuffle(picked);
+    picked = [...caseGroup, ...shuffle(picked)];
+    if (caseGroup.length) sectionEnds = fullMockSectionEnds(picked.length, caseGroup.length);
     mix = DOMAINS.map(({ key, name, weight }) => ({
       key, name, weight, count: picked.filter((q) => q.domain === key).length,
     }));
@@ -389,6 +400,7 @@ async function startSession(
     durationSeconds:
       args.kind === "mock" ? mockDurationSeconds(picked.length) : 0,
     mix,
+    ...(sectionEnds ? { sectionEnds } : {}),
     questions: picked.map(toPublic),
   };
 }
