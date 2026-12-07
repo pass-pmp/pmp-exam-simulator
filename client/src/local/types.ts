@@ -142,6 +142,7 @@ export interface StartSessionResponse {
   sessionId: number;
   kind: SessionKind;
   durationSeconds: number;
+  sectionEnds?: number[];
   mix: SessionMixEntry[];
   questions: PublicQuestion[];
 }

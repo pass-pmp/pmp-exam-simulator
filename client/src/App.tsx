@@ -1,3 +1,4 @@
+import { canOpenQuestion, sectionWindow, startSectionBreak, resumeAfterBreak, tickExam, type ExamPhase } from "./local/examSections";
 import { StructuredQuestion, ChartReferenceData } from "./components/StructuredQuestion";
 import {
   clearMockProgress, mockDurationSeconds, readMockProgress, remainingMockSeconds,
@@ -487,7 +488,14 @@ export function App() {
   const [mockAnswers, setMockAnswers] = useState<MockAnswers>(restored?.answers ?? {});
   const [mockFlags, setMockFlags] = useState<Set<string>>(() => new Set(restored?.flags ?? []));
   const [deadlineMs, setDeadlineMs] = useState(restored?.deadlineMs ?? 0);
-  const [timeLeft, setTimeLeft] = useState(restored ? remainingMockSeconds(restored.deadlineMs) : 0);
+  const [examPhase, setExamPhase] = useState<ExamPhase | undefined>(() => restored?.phase && tickExam(restored.phase, Date.now()));
+  const [breakLeft, setBreakLeft] = useState(0);
+  const [confirmSectionEnd, setConfirmSectionEnd] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(() => {
+    if (!restored) return 0;
+    if (examPhase?.breakUntilMs) return Math.ceil((examPhase.frozenMs ?? 0) / 1000);
+    return remainingMockSeconds(examPhase?.deadlineMs ?? restored.deadlineMs);
+  });
   const [mockStorageWarning, setMockStorageWarning] = useState(false);
   const [confirmFinishMock, setConfirmFinishMock] = useState(false);
   const [mockSubmitting, setMockSubmitting] = useState(false);
@@ -630,7 +638,10 @@ export function App() {
       setVoiceNote(null);
       setMockAnswers({});
       setMockFlags(new Set());
-      setDeadlineMs(data.kind === "mock" ? Date.now() + data.durationSeconds * 1000 : 0);
+      const deadline = data.kind === "mock" ? Date.now() + data.durationSeconds * 1000 : 0;
+      setDeadlineMs(deadline);
+      setExamPhase(data.sectionEnds ? { section: 0, deadlineMs: deadline } : undefined);
+      setConfirmSectionEnd(false);
       setTimeLeft(data.durationSeconds);
       setMockStorageWarning(false);
       setConfirmFinishMock(false);
@@ -683,9 +694,26 @@ export function App() {
   });
 
   const current: Question | undefined = session?.questions[qIndex];
+  const ends = session?.sectionEnds;
+  const inBreak = Boolean(examPhase?.breakUntilMs);
+  const [sectionStart, sectionEnd] = ends && examPhase ? sectionWindow(ends, examPhase.section) : [0, session?.questions.length ?? 0];
+  const hasNextSection = Boolean(ends && examPhase && examPhase.section < ends.length - 1);
+  const canNavigateTo = (index: number) => ends && examPhase
+    ? canOpenQuestion(ends, examPhase, index)
+    : index >= 0 && index < (session?.questions.length ?? 0);
+  const beginBreak = () => {
+    if (!ends || !examPhase || mockSubmitting) return;
+    const next = startSectionBreak(ends, examPhase, Date.now());
+    if (next === examPhase) return;
+    stopAudio();
+    setConfirmSectionEnd(false);
+    setBreakLeft(remainingMockSeconds(next.breakUntilMs!));
+    setExamPhase(next);
+    setQIndex(sectionWindow(ends, next.section)[0]);
+  };
 
   useEffect(() => {
-    if (view !== "practice" || !current) return;
+    if (view !== "practice" || !current || inBreak) return;
     setResult(null);
     setChosen(null);
     setVoicePending(null);
@@ -701,12 +729,12 @@ export function App() {
     }
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, qIndex, session?.sessionId]);
+  }, [view, qIndex, session?.sessionId, inBreak]);
 
   const isMock = session?.kind === "mock";
 
   const submitChoice = (index: number, mode: "tap" | "voice") => {
-    if (!session || !current || result || submitMutation.isPending) return;
+    if (!session || !current || !canNavigateTo(qIndex) || result || submitMutation.isPending || mockSubmitting) return;
     if (isMock) {
       // Mock exam: selecting an answer only records it locally. Nothing
       // is scored and nothing is revealed until the exam is finished.
@@ -726,7 +754,7 @@ export function App() {
   };
 
   const submitStructured = (answerIds: string[]) => {
-    if (!session || !current || !current.interaction || result || submitMutation.isPending || mockSubmitting) return;
+    if (!session || !current || !current.interaction || !canNavigateTo(qIndex) || result || submitMutation.isPending || mockSubmitting) return;
     if (isMock) {
       setMockAnswers((prev) => ({ ...prev, [current.id]: { index: -1, answerIds, mode: "tap" } }));
     } else {
@@ -766,7 +794,18 @@ export function App() {
 
   useEffect(() => {
     if (view !== "practice" || !session || session.kind !== "mock" || !deadlineMs || mockSubmitting) return;
-    const tick = () => setTimeLeft(remainingMockSeconds(deadlineMs));
+    const tick = () => {
+      const now = Date.now();
+      const next = examPhase && tickExam(examPhase, now);
+      if (next !== examPhase) setExamPhase(next);
+      if (next?.breakUntilMs) {
+        setBreakLeft(remainingMockSeconds(next.breakUntilMs, now));
+        setTimeLeft(Math.ceil((next.frozenMs ?? 0) / 1000));
+      } else {
+        setBreakLeft(0);
+        setTimeLeft(remainingMockSeconds(next?.deadlineMs ?? deadlineMs, now));
+      }
+    };
     tick();
     const timer = window.setInterval(tick, 250);
     window.addEventListener("focus", tick);
@@ -776,24 +815,24 @@ export function App() {
       window.removeEventListener("focus", tick);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [view, session, deadlineMs, mockSubmitting]);
+  }, [view, session, deadlineMs, examPhase, mockSubmitting]);
 
   useEffect(() => {
     if (view !== "practice" || session?.kind !== "mock" || !deadlineMs) return;
     try {
       saveMockProgress(window.localStorage, {
-        session, deadlineMs, questionIndex: qIndex, answers: mockAnswers, flags: [...mockFlags],
+        session, deadlineMs, phase: examPhase, questionIndex: qIndex, answers: mockAnswers, flags: [...mockFlags],
       });
     } catch {
       setMockStorageWarning(true);
     }
-  }, [view, session, deadlineMs, qIndex, mockAnswers, mockFlags]);
+  }, [view, session, deadlineMs, examPhase, qIndex, mockAnswers, mockFlags]);
 
   useEffect(() => {
     if (
       view === "practice" &&
       session?.kind === "mock" &&
-      timeLeft === 0 &&
+      !inBreak && timeLeft === 0 &&
       session.durationSeconds > 0 &&
       !mockSubmitting &&
       !finishMutation.isPending
@@ -802,7 +841,7 @@ export function App() {
       void finishMock();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeLeft, view, session?.sessionId]);
+  }, [timeLeft, view, session?.sessionId, inBreak]);
 
   const startListening = () => {
     if (!current || result) return;
@@ -899,6 +938,7 @@ export function App() {
   };
 
   const jumpToQuestion = (i: number) => {
+    if (!canNavigateTo(i) || mockSubmitting) return;
     stopAudio();
     setQIndex(i);
     setVoicePending(null);
@@ -1921,7 +1961,17 @@ export function App() {
           </section>
         )}
 
-        {view === "practice" && session && current && (
+        {view === "practice" && session && inBreak && examPhase && (
+          <section className="mx-auto max-w-2xl pt-8" aria-label="Exam break">
+            <h1 className="font-display text-3xl font-bold">Exam break</h1>
+            <p className="mt-3">The previous section is locked. Your answering clock is paused during this break.</p>
+            <p className="mt-2 text-xl font-bold" role="timer" aria-label="Break time remaining">{formatClock(breakLeft)}</p>
+            <button type="button" className="mt-4 rounded-lg border px-4 py-3 font-semibold"
+              onClick={() => setExamPhase(resumeAfterBreak(examPhase, Date.now()))}>Resume next section</button>
+          </section>
+        )}
+
+        {view === "practice" && session && current && !inBreak && (
           <section className="pt-4">
             <div className="flex items-center justify-between gap-2">
               <button
@@ -2007,6 +2057,7 @@ export function App() {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {session.questions.map((q, i) => {
+                    if (i < sectionStart || i >= sectionEnd) return null;
                     const answered = mockAnswers[q.id] !== undefined;
                     const flagged = mockFlags.has(q.id);
                     const isCurrent = i === qIndex;
@@ -2236,32 +2287,44 @@ export function App() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        disabled={qIndex === 0 || mockSubmitting}
+                        disabled={qIndex <= sectionStart || mockSubmitting}
                         onClick={() => jumpToQuestion(qIndex - 1)}
                         className="font-display flex-1 rounded-full px-5 py-3 font-semibold"
                         style={{
                           background: "var(--surface)",
                           border: "1px solid var(--border)",
-                          opacity: qIndex === 0 ? 0.5 : 1,
+                          opacity: qIndex <= sectionStart ? 0.5 : 1,
                         }}
                       >
                         Previous question
                       </button>
                       <button
                         type="button"
-                        disabled={qIndex + 1 >= session.questions.length || mockSubmitting}
+                        disabled={qIndex + 1 >= sectionEnd || mockSubmitting}
                         onClick={() => jumpToQuestion(qIndex + 1)}
                         className="font-display flex-1 rounded-full px-5 py-3 font-semibold"
                         style={{
                           background: "var(--surface)",
                           border: "1px solid var(--border)",
-                          opacity: qIndex + 1 >= session.questions.length ? 0.5 : 1,
+                          opacity: qIndex + 1 >= sectionEnd ? 0.5 : 1,
                         }}
                       >
                         Next question
                       </button>
                     </div>
-                    {confirmFinishMock ? (
+                    {hasNextSection ? (
+                      <div className="mt-4">
+                        {confirmSectionEnd ? (
+                          <>
+                            <p>Start the break and lock this section? You won’t be able to return to its answers.</p>
+                            <button type="button" className="mt-2 rounded-lg border p-3 font-bold" onClick={beginBreak}>Lock section and start break</button>
+                            <button type="button" className="ml-2 mt-2 rounded-lg border p-3" onClick={() => setConfirmSectionEnd(false)}>Keep reviewing</button>
+                          </>
+                        ) : (
+                          <button type="button" className="rounded-lg border p-3 font-semibold" onClick={() => setConfirmSectionEnd(true)}>Review and end section</button>
+                        )}
+                      </div>
+                    ) : confirmFinishMock ? (
                       <div
                         className="mt-4 rounded-[var(--radius)] p-4"
                         style={{ background: "var(--surface)", border: "2px solid var(--accent-strong)" }}
