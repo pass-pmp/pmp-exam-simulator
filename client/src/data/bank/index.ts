@@ -1,3 +1,13 @@
+import { PACK_NINE_QUESTIONS } from "./pack-09";
+import { PACK_TEN_QUESTIONS } from "./pack-10";
+import { PACK_ELEVEN_QUESTIONS } from "./pack-11";
+import { PACK_TWELVE_QUESTIONS } from "./pack-12";
+import { PACK_THIRTEEN_QUESTIONS } from "./pack-13";
+import { PACK_FOURTEEN_QUESTIONS } from "./pack-14";
+import { PACK_FIFTEEN_QUESTIONS } from "./pack-15";
+import { PACK_SIXTEEN_QUESTIONS } from "./pack-16";
+import { PACK_SEVENTEEN_QUESTIONS } from "./pack-17";
+import { PACK_EIGHTEEN_QUESTIONS } from "./pack-18";
 // Original practice bank written for this artifact. Split into per-pack modules in P0-3 (November 13, 2026); question text is unchanged from the single file bank.
 
 import { BUSINESS_QUESTIONS, PROCESS_QUESTIONS, SCENARIO_QUESTIONS } from "./legacy-core";
@@ -57,6 +67,16 @@ export const ALL_SCENARIO_QUESTIONS: BankQuestion[] = [
   ...PACK_SIX_QUESTIONS,
   ...PACK_SEVEN_QUESTIONS,
   ...PACK_EIGHT_QUESTIONS,
+  ...PACK_NINE_QUESTIONS,
+  ...PACK_TEN_QUESTIONS,
+  ...PACK_ELEVEN_QUESTIONS,
+  ...PACK_TWELVE_QUESTIONS,
+  ...PACK_THIRTEEN_QUESTIONS,
+  ...PACK_FOURTEEN_QUESTIONS,
+  ...PACK_FIFTEEN_QUESTIONS,
+  ...PACK_SIXTEEN_QUESTIONS,
+  ...PACK_SEVENTEEN_QUESTIONS,
+  ...PACK_EIGHTEEN_QUESTIONS,
 ];
 
 export const ALL_CHART_QUESTIONS = [

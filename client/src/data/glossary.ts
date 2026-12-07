@@ -1,3 +1,13 @@
+import { PACK_NINE_GLOSSARY } from "./bank/pack-09-glossary";
+import { PACK_TEN_GLOSSARY } from "./bank/pack-10-glossary";
+import { PACK_ELEVEN_GLOSSARY } from "./bank/pack-11-glossary";
+import { PACK_TWELVE_GLOSSARY } from "./bank/pack-12-glossary";
+import { PACK_THIRTEEN_GLOSSARY } from "./bank/pack-13-glossary";
+import { PACK_FOURTEEN_GLOSSARY } from "./bank/pack-14-glossary";
+import { PACK_FIFTEEN_GLOSSARY } from "./bank/pack-15-glossary";
+import { PACK_SIXTEEN_GLOSSARY } from "./bank/pack-16-glossary";
+import { PACK_SEVENTEEN_GLOSSARY } from "./bank/pack-17-glossary";
+import { PACK_EIGHTEEN_GLOSSARY } from "./bank/pack-18-glossary";
 // Original glossary written for this artifact. The term selection covers
 // the core PMP vocabulary the practice bank uses and the term pairs that
 // exam focused study methods warn students about confusing. Every
@@ -2049,6 +2059,16 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     "Status accounting keeps the records. A configuration audit checks the records and the items against requirements. One maintains the trail; the other verifies it.",
     ["configuration status accounting"],
   ),
+  ...PACK_NINE_GLOSSARY,
+  ...PACK_TEN_GLOSSARY,
+  ...PACK_ELEVEN_GLOSSARY,
+  ...PACK_TWELVE_GLOSSARY,
+  ...PACK_THIRTEEN_GLOSSARY,
+  ...PACK_FOURTEEN_GLOSSARY,
+  ...PACK_FIFTEEN_GLOSSARY,
+  ...PACK_SIXTEEN_GLOSSARY,
+  ...PACK_SEVENTEEN_GLOSSARY,
+  ...PACK_EIGHTEEN_GLOSSARY,
 ];
 
 export function glossaryTermsInText(text: string): string[] {
