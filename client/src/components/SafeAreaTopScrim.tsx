@@ -3,10 +3,7 @@ import type { CSSProperties, HTMLAttributes } from "react";
 // Fixed top safe-area protection for screens without a top-extending
 // header. It covers the device status-bar inset and, for the default
 // gradient variant, adds a small fade whose height collapses to zero on
-// desktop. This is a local port of the component the hosted build
-// imported from its runtime SDK; the geometry is unchanged. The inset
-// values come from the --twsa-safe-area-inset-top variable that the
-// tailwindcss-safe-area plugin (imported in theme.css) defines.
+// desktop. The app content uses the same scrim height for top spacing.
 
 export type SafeAreaTopScrimVariant = "gradient" | "blur" | "solid";
 
@@ -17,9 +14,8 @@ export interface SafeAreaTopScrimProps
   zIndex?: number;
 }
 
-const TOP_SAFE_AREA_SCRIM_HEIGHT =
-  "calc(var(--twsa-safe-area-inset-top) + min(2rem, var(--twsa-safe-area-inset-top)))";
-const TOP_SAFE_AREA_INSET_HEIGHT = "var(--twsa-safe-area-inset-top)";
+const TOP_SAFE_AREA_SCRIM_HEIGHT = "var(--passpmp-top-scrim-height)";
+const TOP_SAFE_AREA_INSET_HEIGHT = "var(--passpmp-top-safe-area)";
 const TOP_SAFE_AREA_GRADIENT_MASK =
   "linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.99) 10%, rgba(0, 0, 0, 0.96) 20%, rgba(0, 0, 0, 0.90) 30%, rgba(0, 0, 0, 0.80) 40%, rgba(0, 0, 0, 0.67) 50%, rgba(0, 0, 0, 0.52) 60%, rgba(0, 0, 0, 0.36) 70%, rgba(0, 0, 0, 0.20) 80%, rgba(0, 0, 0, 0.08) 90%, rgba(0, 0, 0, 0) 100%)";
 

@@ -42,6 +42,8 @@
   --good: #1e7d46;
   --bad: #b3352b;
   --radius: 14px;
+  --passpmp-top-safe-area: env(safe-area-inset-top, 0px);
+  --passpmp-top-scrim-height: calc(var(--passpmp-top-safe-area) + min(2rem, var(--passpmp-top-safe-area)));
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface2);
   --space-muted: var(--dim);
@@ -72,6 +74,10 @@ body {
   font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
+}
+
+.app-content-safe-top {
+  padding-top: var(--passpmp-top-scrim-height);
 }
 
 .font-display {

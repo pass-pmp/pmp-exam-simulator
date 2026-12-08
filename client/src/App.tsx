@@ -982,7 +982,7 @@ export function App() {
   return (
     <div className="min-h-screen" style={{ background: "var(--bg)", color: "var(--text)" }}>
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      <main className="mx-auto w-full max-w-2xl px-4 pb-10">
+      <main className="app-content-safe-top mx-auto w-full max-w-2xl px-4 pb-10">
         {view !== "practice" && view !== "results" && (
           <nav className="flex flex-wrap gap-2 pt-4" aria-label="Sections">
             {(
