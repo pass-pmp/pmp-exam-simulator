@@ -508,6 +508,7 @@ export function App() {
   const mockSubmittedIds = useRef<Set<string>>(new Set());
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playingKeyRef = useRef<string | null>(null);
+  const playbackRequest = useRef(0);
   const fallbackTriedRef = useRef<Set<string>>(new Set());
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -546,6 +547,8 @@ export function App() {
       if (audio.duration > 0) setProgress(audio.currentTime / audio.duration);
     };
     const onEnd = () => {
+      playbackRequest.current++;
+      playingKeyRef.current = null;
       setPlayingKey(null);
       setProgress(0);
     };
@@ -561,9 +564,12 @@ export function App() {
         setPlayingKey(null);
         return;
       }
+      const request = ++playbackRequest.current;
       fallbackTriedRef.current.add(key);
       audio.src = bundled;
-      void audio.play().catch(() => setPlayingKey(null));
+      void audio.play().catch(() => {
+        if (playbackRequest.current === request) setPlayingKey(null);
+      });
     };
     audio.addEventListener("timeupdate", onTime);
     audio.addEventListener("ended", onEnd);
@@ -577,6 +583,8 @@ export function App() {
   }, []);
 
   const stopAudio = () => {
+    // Invalidate pending playback and fallback requests before leaving a screen.
+    playbackRequest.current++;
     const a = audioRef.current;
     if (a) {
       a.pause();
@@ -585,6 +593,12 @@ export function App() {
     playingKeyRef.current = null;
     setPlayingKey(null);
     setProgress(0);
+  };
+
+  const navigateTo = (next: View) => {
+    if (next === view) return;
+    stopAudio();
+    setView(next);
   };
 
   const bundledForKey = (key: string): string | undefined => {
@@ -596,17 +610,21 @@ export function App() {
   };
 
   const playWithFallback = (a: HTMLAudioElement, src: string, key: string) => {
+    const request = ++playbackRequest.current;
     a.src = src;
     playingKeyRef.current = key;
     setPlayingKey(key);
     setProgress(0);
     void a.play().catch(() => {
+      if (playbackRequest.current !== request) return;
       if (src.startsWith(AUDIO_BASE) && !fallbackTriedRef.current.has(key)) {
         const bundled = bundledForKey(key);
         if (bundled) {
           fallbackTriedRef.current.add(key);
           a.src = bundled;
-          void a.play().catch(() => setPlayingKey(null));
+          void a.play().catch(() => {
+            if (playbackRequest.current === request) setPlayingKey(null);
+          });
           return;
         }
       }
@@ -649,7 +667,7 @@ export function App() {
       setMockSubmitted(false);
       mockSubmittedIds.current = new Set();
       setMockSubmitNote(null);
-      setView("practice");
+      navigateTo("practice");
     },
   });
 
@@ -674,7 +692,7 @@ export function App() {
         try { clearMockProgress(window.localStorage); } catch { /* No local storage. */ }
       }
       setSummary(data);
-      setView("results");
+      navigateTo("results");
       void queryClient.invalidateQueries({ queryKey: ["overview"] });
     },
     onError: () => {
@@ -924,7 +942,7 @@ export function App() {
     setMockSubmitted(false);
     mockSubmittedIds.current = new Set();
     setMockSubmitNote(null);
-    setView("home");
+    navigateTo("home");
     void queryClient.invalidateQueries({ queryKey: ["overview"] });
   };
 
@@ -997,7 +1015,7 @@ export function App() {
               <button
                 key={v}
                 type="button"
-                onClick={() => setView(v)}
+                onClick={() => navigateTo(v)}
                 aria-current={view === v ? "page" : undefined}
                 className="rounded-full px-4 py-2 text-sm font-semibold"
                 style={{
@@ -1188,7 +1206,7 @@ export function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setView("chart")}
+                      onClick={() => navigateTo("chart")}
                       className="font-display rounded-full px-5 py-2.5 font-semibold"
                       style={{ background: "var(--surface2)", color: "var(--text)", border: "1px solid var(--border)" }}
                     >
@@ -1235,7 +1253,7 @@ export function App() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => setView("glossary")}
+                    onClick={() => navigateTo("glossary")}
                     className="font-display mt-3 rounded-full px-5 py-2.5 font-semibold"
                     style={{ background: "var(--text)", color: "var(--bg)" }}
                   >
@@ -1386,7 +1404,7 @@ export function App() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setView("home")}
+                  onClick={() => navigateTo("home")}
                   className="font-display mt-4 rounded-full px-5 py-2.5 font-semibold"
                   style={{ background: "var(--accent-strong)", color: "#ffffff" }}
                 >
@@ -2553,7 +2571,7 @@ export function App() {
             <div className="mt-5 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setView("gap")}
+                onClick={() => navigateTo("gap")}
                 className="font-display rounded-full px-5 py-3 font-semibold"
                 style={{ background: "var(--accent-strong)", color: "#ffffff" }}
               >
@@ -2563,7 +2581,7 @@ export function App() {
                 type="button"
                 onClick={() => {
                   setSession(null);
-                  setView("home");
+                  navigateTo("home");
                 }}
                 className="font-display rounded-full px-5 py-3 font-semibold"
                 style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
@@ -2718,7 +2736,7 @@ export function App() {
             <div className="mt-5 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setView("gap")}
+                onClick={() => navigateTo("gap")}
                 className="font-display rounded-full px-5 py-3 font-semibold"
                 style={{ background: "var(--accent-strong)", color: "#ffffff" }}
               >
@@ -2728,7 +2746,7 @@ export function App() {
                 type="button"
                 onClick={() => {
                   setSession(null);
-                  setView("home");
+                  navigateTo("home");
                 }}
                 className="font-display rounded-full px-5 py-3 font-semibold"
                 style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
